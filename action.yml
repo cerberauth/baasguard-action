@@ -1,0 +1,126 @@
+name: 'BaaSGuard - Firebase Security Scanner'
+description:
+  'Install and run baasguard, the black-box DAST scanner that finds security
+  misconfigurations in Firebase backends'
+author: 'cerberauth'
+
+branding:
+  icon: 'shield'
+  color: 'orange'
+
+inputs:
+  token:
+    description:
+      'GitHub token used to fetch release information from the baasguard
+      repository and to post the pull request comment.'
+    required: false
+    default: ${{ github.token }}
+  version:
+    description:
+      'Version of baasguard to install (e.g. v0.1.0). Defaults to latest.'
+    required: false
+    default: 'latest'
+  command:
+    description:
+      'baasguard command to run (e.g. scan). If omitted, only installs
+      baasguard. For scan, the step fails when a vulnerability reaches
+      severity-threshold or the scan fails; other commands fail when they exit
+      non-zero.'
+    required: false
+    default: ''
+  args:
+    description:
+      'Arguments to pass to the baasguard command (e.g. "--project-id my-app
+      --api-key AIza...").'
+    required: false
+    default: ''
+  severity-threshold:
+    description:
+      'For scan, the CVSS score at or above which a vulnerability fails the
+      step. Informational checks never fail it. Has no effect if `args` already
+      sets --severity-threshold.'
+    required: false
+    default: ''
+  telemetry:
+    description:
+      'baasguard collects fully anonymized usage data to help improve the tool.
+      You can disable it by setting this to false.'
+    required: false
+    default: 'true'
+  comment:
+    description:
+      'When the workflow runs for a pull request and the command is scan, post
+      (or update) a PR comment listing the vulnerabilities found, while the
+      terminal log keeps showing the usual summary. Requires the token to have
+      pull-requests: write permission; if it does not, a warning is logged
+      instead. Set to false to disable.'
+    required: false
+    default: 'true'
+  scan-id:
+    description:
+      'Distinguishes the PR comments of several scans on the same pull request
+      (e.g. one per project or matrix job), so each keeps its own comment
+      instead of overwriting the others.'
+    required: false
+    default: ''
+  output-format:
+    description:
+      'For scan, write the full report to a file in this format: json, yaml,
+      jsonl, sarif, markdown, html, junit, gitlab or terminal. The file path is
+      exposed as the report-path output (e.g. to upload as a workflow artifact
+      or feed sarif to github/codeql-action/upload-sarif). Has no effect if
+      `args` already sets --output.'
+    required: false
+    default: ''
+  output-path:
+    description:
+      'File path for output-format. Defaults to a generated path under
+      RUNNER_TEMP.'
+    required: false
+    default: ''
+  report-url:
+    description:
+      'For scan, HTTP endpoint to POST the full report to. Has no effect if
+      `args` already sets --report-url.'
+    required: false
+    default: ''
+  report-format:
+    description:
+      'Format for report-url: json, yaml, jsonl, sarif, markdown, html.'
+    required: false
+    default: ''
+  report-headers:
+    description:
+      'Extra HTTP headers for report-url, one "Key: Value" (or "Key=Value") pair
+      per line, e.g. for an authorization token.'
+    required: false
+    default: ''
+  show-all-findings:
+    description:
+      'For scan, show every check on the terminal, not just vulnerable ones
+      (files and report-url always get every check).'
+    required: false
+    default: 'false'
+  no-color:
+    description: 'Disable ANSI colors in terminal output.'
+    required: false
+    default: 'false'
+  quiet:
+    description: 'Suppress terminal display of the report.'
+    required: false
+    default: 'false'
+
+outputs:
+  output:
+    description:
+      'Stdout from the baasguard command (only set when command is provided).'
+  report-path:
+    description:
+      'Path to the full report file, when output-format/output-path was set
+      (directly or via `args`).'
+  baasguard-path:
+    description: 'Directory where the baasguard binary is located.'
+
+runs:
+  using: node24
+  main: dist/index.js
