@@ -1,0 +1,160 @@
+name: Continuous Integration
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  packages: read
+
+# Every Firebase backend points at the challenge server, so the scans never
+# reach Google.
+env:
+  HOSTS: >-
+    --firestore-host http://localhost:8080 --auth-host http://localhost:8080
+    --securetoken-host http://localhost:8080 --storage-host
+    http://localhost:8080 --remoteconfig-host http://localhost:8080
+    --functions-host http://localhost:8080/functions
+
+jobs:
+  test-typescript:
+    name: TypeScript Tests
+    uses: cerberauth/ci/.github/workflows/action-ci.yml@main
+
+  test-action:
+    name: GitHub Actions Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v7
+
+      - name: Install baasguard (install only)
+        id: test-install
+        uses: ./
+        with:
+          version: latest
+
+      - name: Verify baasguard is on PATH
+        id: verify
+        run: baasguard --help
+
+  test-action-scan:
+    name: GitHub Actions Test (scan gate and PR comment)
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      packages: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v7
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run a vulnerable Firestore
+        run: |
+          docker run -d --name vulnerable -p 8080:8080 ghcr.io/cerberauth/api-vulns-challenges/firebase-firestore-rules:latest serve --vulnerable=true
+          sleep 3
+
+      - name: Scan the vulnerable Firestore
+        id: scan-vulnerable
+        continue-on-error: true
+        uses: ./
+        with:
+          version: latest
+          command: scan
+          args: --project-id demo-project ${{ env.HOSTS }}
+          scan-id: demo-with-findings
+
+      - name: Check the step failed on the vulnerable project
+        if: ${{ steps.scan-vulnerable.outcome != 'failure' }}
+        run: |
+          echo "Expected scan to fail on a Firestore with test-mode rules"
+          exit 1
+
+      - name: Run a fixed Firestore
+        run: |
+          docker rm -f vulnerable
+          docker run -d --name fixed -p 8080:8080 ghcr.io/cerberauth/api-vulns-challenges/firebase-firestore-rules:latest serve --vulnerable=false
+          sleep 3
+
+      # App Check is out of the challenge's scope, so the threshold skips its
+      # Medium finding.
+      - name: Scan the fixed Firestore
+        id: scan-fixed
+        uses: ./
+        with:
+          version: latest
+          command: scan
+          args: --project-id demo-project ${{ env.HOSTS }}
+          severity-threshold: 7
+          scan-id: demo-no-findings
+
+      - name: Stop the challenge
+        if: ${{ always() }}
+        run: docker rm -f vulnerable fixed || true
+
+  test-action-reports:
+    name: GitHub Actions Test (report ${{ matrix.format }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        format: [json, yaml, jsonl, sarif, markdown, html, junit, terminal]
+
+    steps:
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@v7
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run a fixed Firestore
+        run: |
+          docker run -d -p 8080:8080 ghcr.io/cerberauth/api-vulns-challenges/firebase-firestore-rules:latest serve --vulnerable=false
+          sleep 3
+
+      - name: Scan and write a ${{ matrix.format }} report
+        id: test-scan
+        uses: ./
+        with:
+          version: latest
+          command: scan
+          args: --project-id demo-project ${{ env.HOSTS }}
+          severity-threshold: 7
+          output-format: ${{ matrix.format }}
+          comment: false
+
+      - name: Verify report file was written
+        id: verify
+        env:
+          REPORT_PATH: ${{ steps.test-scan.outputs.report-path }}
+        run: test -s "$REPORT_PATH"
+
+      - name: Upload report as an artifact
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: baasguard-scan-report-${{ matrix.format }}
+          path: ${{ steps.test-scan.outputs.report-path }}

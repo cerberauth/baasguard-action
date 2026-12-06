@@ -1,0 +1,13 @@
+name: Licensed
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  licensed:
+    uses: cerberauth/ci/.github/workflows/licensed.yml@main
+    secrets: inherit
