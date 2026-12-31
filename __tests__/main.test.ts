@@ -132,6 +132,31 @@ describe('main.ts', () => {
     expect(core.setFailed).not.toHaveBeenCalled()
   })
 
+  it('passes min-confidence to scan', async () => {
+    mockInputs({
+      command: 'scan',
+      args: '--project-id demo',
+      'min-confidence': 'confirmed'
+    })
+
+    await run()
+
+    expect(flagValue('--min-confidence')).toBe('confirmed')
+  })
+
+  it('keeps the --min-confidence given in args', async () => {
+    mockInputs({
+      command: 'scan',
+      args: '--min-confidence=tentative',
+      'min-confidence': 'confirmed'
+    })
+
+    await run()
+
+    expect(baasguardArgs()).toContain('--min-confidence=tentative')
+    expect(baasguardArgs()).not.toContain('confirmed')
+  })
+
   it('appends --sqa-opt-out when telemetry is disabled', async () => {
     mockInputs({ command: 'help', telemetry: 'false' })
 

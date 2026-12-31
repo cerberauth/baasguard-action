@@ -57413,6 +57413,10 @@ async function run() {
         if (report && threshold && !hasFlag(commandArgs, '--severity-threshold')) {
             commandArgs.push('--severity-threshold', threshold);
         }
+        const minConfidence = getInput('min-confidence');
+        if (report && minConfidence && !hasFlag(commandArgs, '--min-confidence')) {
+            commandArgs.push('--min-confidence', minConfidence);
+        }
         const telemetry = getInput('telemetry');
         if (telemetry === 'false' || telemetry === '0') {
             commandArgs.push('--sqa-opt-out');
