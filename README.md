@@ -55,11 +55,16 @@ Raise the threshold to block only on severe findings:
 | `report-url`         | For `scan`, HTTP endpoint to POST the full report to.                                                                                                                                                                          | No       |                |
 | `report-format`      | Format for `report-url`: `json`, `yaml`, `jsonl`, `sarif`, `markdown`, `html`.                                                                                                                                                 | No       |                |
 | `report-headers`     | Extra HTTP headers for `report-url`, one `Key: Value` (or `Key=Value`) pair per line.                                                                                                                                          | No       |                |
+| `min-confidence`     | For `scan`, least confidence of the findings which fail the step and show in the terminal: `tentative`, `firm` or `confirmed`. Empty keeps the tool default.                                                                   | No       |                |
 | `show-all-findings`  | For `scan`, show every check on the terminal, not just vulnerable ones. Files and `report-url` always get every check, with checks that are not vulnerable marked `mitigated`.                                                 | No       | `false`        |
 | `no-color`           | Disable ANSI colors in terminal output.                                                                                                                                                                                        | No       | `false`        |
 | `quiet`              | Suppress terminal display of the report.                                                                                                                                                                                       | No       | `false`        |
 | `telemetry`          | Send anonymized usage data. Set to `false` to opt out.                                                                                                                                                                         | No       | `true`         |
 | `token`              | GitHub token used to fetch the baasguard release and post the PR comment.                                                                                                                                                      | No       | `github.token` |
+
+From the baasguard release which adds `--min-confidence`, `tentative` findings
+no longer fail the step by default. Set `min-confidence: tentative` to fail on
+them.
 
 ## Outputs
 
